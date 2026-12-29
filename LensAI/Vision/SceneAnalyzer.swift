@@ -3,17 +3,13 @@ import ImageIO
 import Vision
 
 struct CompositionSuggestion: Equatable {
-    enum Move: Equatable { case left, right, up, down, hold }
     let subject: CGRect
-    let targetX: CGFloat
-    let move: Move
 }
 
 final class SceneAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var onSuggestion: ((CompositionSuggestion?) -> Void)?
 
     private var lastAnalysis = Date.distantPast
-    private var preferredThird: CGFloat = 0.33
     private let orientationLock = NSLock()
     private var imageOrientation: CGImagePropertyOrientation = .right
 
@@ -46,21 +42,7 @@ final class SceneAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
                 DispatchQueue.main.async { self.onSuggestion?(nil) }
                 return
             }
-            let centerX = box.midX
-            if centerX < 0.44 { preferredThird = 0.33 }
-            if centerX > 0.56 { preferredThird = 0.67 }
-            let dx = preferredThird - centerX
-            let move: CompositionSuggestion.Move
-            if abs(dx) > 0.10 {
-                move = dx > 0 ? .left : .right
-            } else if box.midY < 0.38 {
-                move = .down
-            } else if box.midY > 0.68 {
-                move = .up
-            } else {
-                move = .hold
-            }
-            let suggestion = CompositionSuggestion(subject: box, targetX: preferredThird, move: move)
+            let suggestion = CompositionSuggestion(subject: box)
             DispatchQueue.main.async { self.onSuggestion?(suggestion) }
         } catch {
             DispatchQueue.main.async { self.onSuggestion?(nil) }

@@ -19,10 +19,16 @@ jobs:
             HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
           fi
           xcodegen --version
+      - name: Version bundled interface
+        run: |
+          sed "s/__LENSAI_UI_VERSION__/${{ github.run_number }}/g" LensAI/Resources/index.html > LensAI/Resources/index.html.tmp
+          mv LensAI/Resources/index.html.tmp LensAI/Resources/index.html
       - name: Generate Xcode project
         run: xcodegen generate
       - name: Build for iPhone
         run: xcodebuild -project LensAI.xcodeproj -scheme LensAI -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' CURRENT_PROJECT_VERSION=${{ github.run_number }} build
+      - name: Prepare OTA interface asset
+        run: cp LensAI/Resources/index.html LensAI-UI.html
       - name: Package unsigned IPA for Sideloadly
         run: |
           APP_PATH="build/Build/Products/Release-iphoneos/LensAI.app"
@@ -47,6 +53,9 @@ jobs:
           body: |
             IPA sem assinatura para instalar pelo Sideloadly. Baixe LensAI.ipa nos assets desta release.
             Build: ${{ github.run_number }}
-          files: LensAI.ipa
+            UI-Build: ${{ github.run_number }}
+          files: |
+            LensAI.ipa
+            LensAI-UI.html
           overwrite_files: true
           make_latest: false

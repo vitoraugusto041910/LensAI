@@ -23,6 +23,8 @@ targets:
         excludes:
           - "Info.plist"
           - "Resources/**"
+      - path: LensAI/Resources/index.html
+        buildPhase: resources
     info:
       path: LensAI/Info.plist
       properties:
