@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>LensAI</title>
   <style>
-    :root { color-scheme: dark; --yellow: #ffd231; --glass: rgba(12, 14, 18, .42); }
+    :root { color-scheme: dark; --yellow: #ffe12e; --glass: rgba(12, 14, 18, .44); }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; color: white; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; }
-    .ui { position: fixed; z-index: 2; inset: 0; padding: max(16px, env(safe-area-inset-top)) 24px max(20px, env(safe-area-inset-bottom)); pointer-events: none; display: flex; flex-direction: column; }
+    .ui { position: fixed; z-index: 3; inset: 0; padding: max(16px, env(safe-area-inset-top)) 24px max(20px, env(safe-area-inset-bottom)); pointer-events: none; display: flex; flex-direction: column; }
     header { display: flex; align-items: center; justify-content: space-between; }
     .brand { font-size: 23px; font-weight: 750; letter-spacing: 2px; }
     .brand span { color: var(--yellow); }
@@ -18,25 +18,43 @@
     .badge { position: absolute; right: -1px; top: -2px; width: 17px; height: 17px; border-radius: 50%; background: #ff3737; color: white; font-size: 12px; line-height: 17px; font-weight: 800; box-shadow: 0 0 0 2px #17191d; }
     .badge[hidden] { display: none; }
     .stage { flex: 1; }
-    #guide { position: fixed; z-index: 1; inset: 0; pointer-events: none; }
-    #subject { position: absolute; display: none; border: 2px solid var(--yellow); border-radius: 15px; box-shadow: 0 0 16px #ffd23130; transition: all .15s ease-out; }
-    #target { position: absolute; top: 50%; width: 1px; height: 66%; transform: translate(-50%, -50%); border-left: 1px dashed #ffd23188; }
-    #dot { position: absolute; top: 50%; width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); transform: translate(-50%, -50%); }
+    #guide { position: fixed; z-index: 2; inset: 0; pointer-events: none; overflow: hidden; }
+    #thirds { position: absolute; inset: 0; opacity: .36; pointer-events: none; }
+    #thirds i { position: absolute; display: block; background: #fff9; }
+    #thirds .v { top: 0; bottom: 0; width: 1px; }
+    #thirds .h { left: 0; right: 0; height: 1px; }
+    #thirds .v.one { left: 33.333%; } #thirds .v.two { left: 66.666%; }
+    #thirds .h.one { top: 33.333%; } #thirds .h.two { top: 66.666%; }
+    #frame { position: absolute; display: none; border: 2px solid var(--yellow); border-radius: 13px; box-shadow: 0 0 16px #ffe12e45, inset 0 0 0 1px #fff3; pointer-events: auto; touch-action: none; transition: left .18s ease-out, top .18s ease-out, width .18s ease-out, height .18s ease-out, box-shadow .2s; }
+    #frame.manual { transition: none; box-shadow: 0 0 22px #ffe12e65, inset 0 0 0 1px #fff5; }
+    #frame.locked { box-shadow: 0 0 14px #ffe12e55, inset 0 0 0 1px #fff5; }
+    #frame::before, #frame::after { content: ""; position: absolute; background: #ffe12e9c; pointer-events: none; }
+    #frame::before { top: 0; bottom: 0; left: 50%; width: 1px; }
+    #frame::after { left: 0; right: 0; top: 50%; height: 1px; }
+    #handle { position: absolute; width: 24px; height: 24px; right: -13px; bottom: -13px; border: 3px solid #17191d; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 1px #ffe12e; touch-action: none; }
+    #target { position: absolute; height: 1px; background: var(--yellow); opacity: .9; pointer-events: none; }
+    #dot { position: absolute; width: 11px; height: 11px; border-radius: 50%; background: var(--yellow); border: 2px solid #17191d; transform: translate(-50%, -50%); pointer-events: none; }
+    #scan { position: absolute; right: 25px; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 90px); width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; pointer-events: auto; color: #fff; background: var(--glass); border: 1px solid #ffffff30; backdrop-filter: blur(16px); }
     footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .control { width: 54px; height: 54px; font-size: 20px; }
     .capture { width: 72px; height: 72px; border-radius: 50%; border: 5px solid #ffffff75; background: white; background-clip: padding-box; box-shadow: 0 5px 18px #0005; }
     .capture:disabled { opacity: .55; }
-    .status { position: absolute; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 91px); left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 9px 14px; border-radius: 24px; background: var(--glass); color: #fffffff0; font-size: 11px; letter-spacing: .3px; backdrop-filter: blur(16px); }
-    #toast { position: fixed; left: 50%; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 158px); transform: translate(-50%, 8px); opacity: 0; transition: .2s; padding: 10px 14px; border-radius: 12px; background: #16181de8; font-size: 12px; text-align: center; }
+    .status { position: absolute; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 91px); left: 50%; transform: translateX(-50%); max-width: calc(100% - 100px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 9px 14px; border-radius: 24px; background: var(--glass); color: #fffffff0; font-size: 11px; letter-spacing: .3px; backdrop-filter: blur(16px); }
+    #toast { position: fixed; left: 50%; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 158px); transform: translate(-50%, 8px); opacity: 0; transition: .2s; padding: 10px 14px; border-radius: 12px; background: #16181de8; font-size: 12px; text-align: center; pointer-events: none; }
     #toast.show { opacity: 1; transform: translate(-50%, 0); }
   </style>
 </head>
 <body>
-  <div id="guide"><div id="target"></div><div id="dot"></div><div id="subject"></div></div>
+  <div id="guide">
+    <div id="thirds"><i class="v one"></i><i class="v two"></i><i class="h one"></i><i class="h two"></i></div>
+    <div id="target"></div><div id="dot"></div>
+    <div id="frame" role="slider" aria-label="Quadro de composição"><div id="handle" aria-label="Redimensionar quadro"></div></div>
+    <button id="scan" aria-label="Procurar novo enquadramento" title="Novo enquadramento">⌖</button>
+  </div>
   <div class="ui">
     <header>
       <div><div class="brand">LENS<span>AI</span></div><div class="subtitle">CÂMERA INTELIGENTE</div></div>
-      <button id="update" class="round" aria-label="Verificar atualizações">↻<span id="badge" class="badge" hidden>!</span></button>
+      <button id="update" class="round" aria-label="Atualizar interface">↻<span id="badge" class="badge" hidden>!</span></button>
     </header>
     <div class="stage"></div>
     <div id="status" class="status">Preparando câmera</div>
@@ -50,31 +68,83 @@
   <script>
     window.LENSAI_UI_VERSION = "__LENSAI_UI_VERSION__";
     const native = (action) => window.webkit?.messageHandlers?.lensCamera?.postMessage({ action });
-    const subject = document.getElementById("subject"), target = document.getElementById("target"), dot = document.getElementById("dot");
+    const frame = document.getElementById("frame"), handle = document.getElementById("handle");
+    const target = document.getElementById("target"), dot = document.getElementById("dot");
     const status = document.getElementById("status"), badge = document.getElementById("badge"), capture = document.getElementById("capture");
-    let preferredThird = .33, toastTimer;
+    let live = null, locked = false, gesture = null, toastTimer, preferredThird = .33;
+    const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
     function showToast(message) { const el = document.getElementById("toast"); el.textContent = message; el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 3000); }
+    function setStatus(message) { status.textContent = message; }
+    function setFrame(r, animate = true) {
+      const w = window.innerWidth, h = window.innerHeight;
+      const box = { x: clamp(r.x, .03, .97 - r.width), y: clamp(r.y, .06, .90 - r.height), width: clamp(r.width, .18, .88), height: clamp(r.height, .18, .72) };
+      if (!animate) frame.classList.add("manual"); else frame.classList.remove("manual");
+      frame.style.display = "block";
+      frame.style.left = `${box.x * w}px`; frame.style.top = `${box.y * h}px`;
+      frame.style.width = `${box.width * w}px`; frame.style.height = `${box.height * h}px`;
+      positionAim(box);
+      return box;
+    }
+    function readFrame() { const r = frame.getBoundingClientRect(); return { x:r.left/innerWidth, y:r.top/innerHeight, width:r.width/innerWidth, height:r.height/innerHeight }; }
+    function positionAim(box) {
+      const x = box.x + box.width * .5, y = box.y + box.height * .5;
+      target.style.left = `${(x - box.width * .4) * 100}%`; target.style.top = `${y * 100}%`; target.style.width = `${box.width * 80}%`;
+      dot.style.left = `${(x - box.width * .4) * 100}%`; dot.style.top = `${y * 100}%`;
+    }
+    function initialFrame(r) {
+      const w = innerWidth, h = innerHeight;
+      const subjectW = Math.max(r.width, .14), subjectH = Math.max(r.height, .13);
+      const height = clamp(subjectH * 1.65, .25, .52);
+      const width = clamp(Math.max(subjectW * 1.55, height * h / w * .68), .24, .62);
+      const cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+      preferredThird = cx < .5 ? .333 : .667;
+      const box = { x: preferredThird - width/2, y: clamp(cy - height/2, .13, .74), width, height };
+      return setFrame(box);
+    }
+    function coach() {
+      if (!live || frame.style.display === "none") { setStatus(locked ? "Quadro travado · procurar assunto na cena" : "Aponte para um assunto para sugerir um quadro"); return; }
+      const box = readFrame(), cx = live.x + live.width/2, cy = live.y + live.height/2;
+      const aimX = box.x + box.width * .5, aimY = box.y + box.height * .5;
+      const dx = aimX - cx, dy = aimY - cy;
+      if (Math.abs(dx) > .065) setStatus(dx > 0 ? "Mova o celular para a esquerda" : "Mova o celular para a direita");
+      else if (Math.abs(dy) > .07) setStatus(dy > 0 ? "Incline o celular para cima" : "Incline o celular para baixo");
+      else if (live.width > box.width * .82 || live.height > box.height * .82) setStatus("Afaste um pouco o celular");
+      else if (live.width < box.width * .34 && live.height < box.height * .34) setStatus("Aproxime um pouco o celular");
+      else setStatus(locked ? "Boa composição · mantenha o quadro" : "Arraste a alça para ajustar · solte para travar");
+    }
     window.lensAIStatus = (text) => { status.textContent = text; capture.disabled = text !== "Análise local ativa" && text !== "Fotografia salva"; };
     window.lensAIUpdateState = (state) => { badge.hidden = !state.available; if (state.available || state.apply) showToast(state.message); };
     window.lensAIFrame = (r) => {
-      if (!r || r.width <= 0 || r.height <= 0) { subject.style.display = "none"; status.textContent = "Encontre um assunto na cena"; return; }
-      subject.style.display = "block";
-      const cx = r.x + r.width / 2, cy = r.y + r.height / 2;
-      if (cx < .44) preferredThird = .33; else if (cx > .56) preferredThird = .67;
-      const targetX = preferredThird;
-      subject.style.left = `${Math.max(2, r.x * 100)}%`; subject.style.top = `${Math.max(2, (1 - r.y - r.height) * 100)}%`;
-      subject.style.width = `${Math.min(96, Math.max(8, r.width * 100))}%`; subject.style.height = `${Math.min(96, Math.max(9, r.height * 100))}%`;
-      target.style.left = `${targetX * 100}%`; dot.style.left = `${targetX * 100}%`;
-      const dx = targetX - cx;
-      if (Math.abs(dx) > .1) status.textContent = dx > 0 ? "Mova o celular para a esquerda" : "Mova o celular para a direita";
-      else if (cy < .38) status.textContent = "Incline o celular para cima";
-      else if (cy > .68) status.textContent = "Incline o celular para baixo";
-      else status.textContent = "Boa composição · mantenha";
+      if (!r || r.width <= 0 || r.height <= 0) { live = null; if (!locked && !gesture) frame.style.display = "none"; coach(); return; }
+      live = { x:r.x, y:1-r.y-r.height, width:r.width, height:r.height };
+      if (!locked && !gesture) initialFrame(live);
+      coach();
     };
+    function begin(event, resize) {
+      event.preventDefault(); event.stopPropagation();
+      const box = readFrame();
+      gesture = { pointerId:event.pointerId, resize, x:event.clientX, y:event.clientY, box };
+      frame.classList.add("manual"); frame.setPointerCapture(event.pointerId);
+    }
+    frame.addEventListener("pointerdown", (event) => { if (event.target !== handle) begin(event, false); });
+    handle.addEventListener("pointerdown", (event) => begin(event, true));
+    frame.addEventListener("pointermove", (event) => {
+      if (!gesture || event.pointerId !== gesture.pointerId) return;
+      const dx = (event.clientX - gesture.x) / innerWidth, dy = (event.clientY - gesture.y) / innerHeight, start = gesture.box;
+      if (gesture.resize) setFrame({ ...start, width:clamp(start.width+dx,.18,.88), height:clamp(start.height+dy,.18,.72) }, false);
+      else setFrame({ ...start, x:clamp(start.x+dx,.03,.97-start.width), y:clamp(start.y+dy,.06,.90-start.height) }, false);
+    });
+    function endGesture(event) {
+      if (!gesture || event.pointerId !== gesture.pointerId) return;
+      gesture = null; locked = true; frame.classList.remove("manual"); frame.classList.add("locked");
+      coach(); if (status.textContent.startsWith("Boa composição")) setStatus("Quadro travado · mova o celular para encaixar");
+    }
+    frame.addEventListener("pointerup", endGesture); frame.addEventListener("pointercancel", endGesture);
+    document.getElementById("scan").onclick = () => { locked = false; frame.classList.remove("locked"); if (live) initialFrame(live); else frame.style.display = "none"; coach(); };
     document.getElementById("capture").onclick = () => native("capture");
-    document.getElementById("switch").onclick = () => native("switch");
+    document.getElementById("switch").onclick = () => { locked = false; frame.classList.remove("locked"); native("switch"); };
     document.getElementById("update").onclick = () => { showToast("Verificando atualização..."); native("update"); };
-    document.getElementById("gallery").onclick = () => showToast("Abra Fotos para ver as imagens salvas.");
+    document.getElementById("gallery").onclick = () => native("gallery");
     native("check");
   </script>
 </body>
