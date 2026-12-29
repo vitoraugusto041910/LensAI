@@ -12,6 +12,8 @@ final class CameraManager: NSObject, ObservableObject {
     @Published private(set) var state: State = .idle
     @Published private(set) var cameraPosition: AVCaptureDevice.Position = .back
     @Published private(set) var suggestion: CompositionSuggestion?
+    @Published private(set) var zoomFactor: Double = 1
+    @Published private(set) var zoomStops: [Double] = [1]
     let session = AVCaptureSession()
 
     private let sessionQueue = DispatchQueue(label: "com.lensai.camera.session", qos: .userInitiated)
@@ -20,6 +22,7 @@ final class CameraManager: NSObject, ObservableObject {
     private let analysisQueue = DispatchQueue(label: "com.lensai.camera.analysis", qos: .userInitiated)
     private let sceneAnalyzer = SceneAnalyzer()
     private var isConfigured = false
+    private var activeCamera: AVCaptureDevice?
     private var captureDelegate: PhotoCaptureDelegate?
 
     override init() {
@@ -63,7 +66,7 @@ final class CameraManager: NSObject, ObservableObject {
         guard isConfigured else { return }
         let next: AVCaptureDevice.Position = cameraPosition == .back ? .front : .back
         sessionQueue.async { [weak self] in
-            guard let self, let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: next),
+            guard let self, let device = self.cameraDevice(position: next),
                   let input = try? AVCaptureDeviceInput(device: device) else { return }
             self.session.beginConfiguration()
             if let current = self.session.inputs.compactMap({ $0 as? AVCaptureDeviceInput }).first {
@@ -71,9 +74,27 @@ final class CameraManager: NSObject, ObservableObject {
             }
             if self.session.canAddInput(input) {
                 self.session.addInput(input)
+                self.activeCamera = device
+                self.publishZoomState(for: device, preferredFactor: 1)
                 DispatchQueue.main.async { self.cameraPosition = next }
             }
             self.session.commitConfiguration()
+        }
+    }
+
+    func setZoom(_ factor: Double) {
+        guard factor.isFinite, factor > 0 else { return }
+        sessionQueue.async { [weak self] in
+            guard let self, let device = self.activeCamera else { return }
+            do {
+                try device.lockForConfiguration()
+                let target = min(max(CGFloat(factor), device.minAvailableVideoZoomFactor), device.maxAvailableVideoZoomFactor)
+                device.videoZoomFactor = target
+                device.unlockForConfiguration()
+                DispatchQueue.main.async { self.zoomFactor = Double(target) }
+            } catch {
+                DispatchQueue.main.async { self.state = .failed("Não foi possível ajustar o zoom.") }
+            }
         }
     }
 
@@ -136,7 +157,7 @@ final class CameraManager: NSObject, ObservableObject {
             if !self.isConfigured {
                 self.session.beginConfiguration()
                 self.session.sessionPreset = .photo
-                guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: self.cameraPosition),
+                guard let device = self.cameraDevice(position: self.cameraPosition),
                       let input = try? AVCaptureDeviceInput(device: device), self.session.canAddInput(input),
                       self.session.canAddOutput(self.photoOutput) else {
                     self.session.commitConfiguration()
@@ -153,9 +174,34 @@ final class CameraManager: NSObject, ObservableObject {
                 }
                 self.photoOutput.maxPhotoQualityPrioritization = .quality
                 self.session.commitConfiguration()
+                self.activeCamera = device
+                self.publishZoomState(for: device, preferredFactor: 1)
                 self.isConfigured = true
             }
             self.startRunning()
+        }
+    }
+
+    private func cameraDevice(position: AVCaptureDevice.Position) -> AVCaptureDevice? {
+        let types: [AVCaptureDevice.DeviceType] = position == .back
+            ? [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera]
+            : [.builtInTrueDepthCamera, .builtInWideAngleCamera]
+        let discovery = AVCaptureDevice.DiscoverySession(deviceTypes: types, mediaType: .video, position: position)
+        for type in types {
+            if let device = discovery.devices.first(where: { $0.deviceType == type }) { return device }
+        }
+        return nil
+    }
+
+    private func publishZoomState(for device: AVCaptureDevice, preferredFactor: CGFloat) {
+        let minimum = device.minAvailableVideoZoomFactor
+        let maximum = min(device.maxAvailableVideoZoomFactor, device.activeFormat.videoMaxZoomFactor)
+        let stops = [0.5, 1.0, 2.0, 5.0].filter { CGFloat($0) >= minimum - 0.01 && CGFloat($0) <= maximum + 0.01 }
+        let availableStops = stops.isEmpty ? [Double(minimum)] : stops
+        let factor = min(max(preferredFactor, minimum), maximum)
+        DispatchQueue.main.async {
+            self.zoomStops = availableStops
+            self.zoomFactor = Double(factor)
         }
     }
 

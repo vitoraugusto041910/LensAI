@@ -47,6 +47,9 @@ struct CameraWebOverlay: UIViewRepresentable {
             camera.$state.receive(on: DispatchQueue.main).sink { [weak self] state in
                 self?.call("lensAIStatus", Self.statusText(state))
             }.store(in: &subscriptions)
+            camera.$zoomFactor.combineLatest(camera.$zoomStops).receive(on: DispatchQueue.main).sink { [weak self] factor, stops in
+                self?.call("lensAIZoom", ZoomPayload(factor: factor, stops: stops))
+            }.store(in: &subscriptions)
         }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -54,6 +57,8 @@ struct CameraWebOverlay: UIViewRepresentable {
             switch action {
             case "capture": camera.capturePhoto()
             case "switch": camera.switchCamera()
+            case "zoom":
+                if let factor = body["factor"] as? Double { camera.setZoom(factor) }
             case "gallery": presentPhotoPicker()
             case "update": Task { await checkUpdate(apply: true) }
             case "check": Task { await checkUpdate(apply: false) }
@@ -88,6 +93,7 @@ struct CameraWebOverlay: UIViewRepresentable {
             call("lensAIStatus", Self.statusText(camera.state))
             let rect = camera.suggestion?.subject ?? .zero
             call("lensAIFrame", FramePayload(rect))
+            call("lensAIZoom", ZoomPayload(factor: camera.zoomFactor, stops: camera.zoomStops))
             Task { await checkUpdate(apply: false) }
         }
 
@@ -155,6 +161,11 @@ struct CameraWebOverlay: UIViewRepresentable {
             let available: Bool
             let apply: Bool
             let message: String
+        }
+
+        private struct ZoomPayload: Encodable {
+            let factor: Double
+            let stops: [Double]
         }
 
         private func checkUpdate(apply: Bool) async {
