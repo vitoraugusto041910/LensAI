@@ -55,7 +55,7 @@
     let preferredThird = .33, toastTimer;
     function showToast(message) { const el = document.getElementById("toast"); el.textContent = message; el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 3000); }
     window.lensAIStatus = (text) => { status.textContent = text; capture.disabled = text !== "Análise local ativa" && text !== "Fotografia salva"; };
-    window.lensAIUpdateState = (state) => { badge.hidden = !state.available; if (state.available) showToast(state.message); };
+    window.lensAIUpdateState = (state) => { badge.hidden = !state.available; if (state.available || state.apply) showToast(state.message); };
     window.lensAIFrame = (r) => {
       if (!r || r.width <= 0 || r.height <= 0) { subject.style.display = "none"; status.textContent = "Encontre um assunto na cena"; return; }
       subject.style.display = "block";

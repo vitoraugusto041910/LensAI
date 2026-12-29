@@ -105,7 +105,24 @@ struct CameraWebOverlay: UIViewRepresentable {
         private func validOTAURL() -> URL? {
             guard let url = otaURL(), let html = try? String(contentsOf: url, encoding: .utf8),
                   html.contains("window.LENSAI_UI_VERSION") && html.contains("</html>") else { return nil }
+            if let build = uiBuild(html), build < bundledBuild() {
+                try? FileManager.default.removeItem(at: url)
+                return nil
+            }
             return url
+        }
+
+        private func uiBuild(_ html: String) -> Int? {
+            let pattern = #"window\.LENSAI_UI_VERSION\s*=\s*"(\d+)""#
+            guard let range = html.range(of: pattern, options: .regularExpression) else { return nil }
+            let digits = html[range].filter(\.isNumber)
+            return Int(digits)
+        }
+
+        private func bundledBuild() -> Int {
+            guard let url = Bundle.main.url(forResource: "index", withExtension: "html"),
+                  let html = try? String(contentsOf: url, encoding: .utf8) else { return 0 }
+            return uiBuild(html) ?? 0
         }
 
         private func otaURL() -> URL? {
@@ -132,9 +149,10 @@ struct CameraWebOverlay: UIViewRepresentable {
                 let pattern = #"UI-Build:\s*(\d+)"#
                 let latest = body.range(of: pattern, options: .regularExpression)
                     .flatMap { Int(String(body[$0]).replacingOccurrences(of: "UI-Build:", with: "").trimmingCharacters(in: .whitespaces)) } ?? 0
-                let current = UserDefaults.standard.integer(forKey: updateKey)
+                let current = max(UserDefaults.standard.integer(forKey: updateKey), bundledBuild())
                 let available = latest > current
-                call("lensAIUpdateState", ["available": available, "message": available ? "Há atualização de interface disponível." : "LensAI atualizado."])
+                call("lensAIUpdateState", ["available": available, "apply": apply,
+                                            "message": available ? "Há atualização de interface disponível." : "LensAI atualizado."])
                 guard apply, available,
                       let assetURL = release.assets.first(where: { $0.name == "LensAI-UI.html" })?.browser_download_url else { return }
                 let (htmlData, htmlResponse) = try await URLSession.shared.data(from: assetURL)
