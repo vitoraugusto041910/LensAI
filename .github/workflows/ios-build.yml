@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
@@ -20,11 +20,7 @@ jobs:
           fi
           xcodegen --version
       - name: Generate Xcode project
-        run: |
-          pwd
-          ls -la
-          xcodegen --version
-          xcodegen generate --spec project.yml
+        run: xcodegen generate
       - name: Build for iPhone
         run: xcodebuild -project LensAI.xcodeproj -scheme LensAI -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' build
       - name: Package unsigned IPA for Sideloadly
