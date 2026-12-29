@@ -20,7 +20,7 @@ final class UpdateChecker: ObservableObject {
             let release = try JSONDecoder().decode(Release.self, from: data)
             let pattern = #"Build:\s*(\d+)"#
             let latest = release.body.range(of: pattern, options: .regularExpression)
-                .flatMap { Int(release.body[$0].replacingOccurrences(of: "Build:", with: "").trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 0
+                .flatMap { Int(String(release.body[$0]).replacingOccurrences(of: "Build:", with: "").trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 0
             let installed = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1") ?? 1
             hasUpdate = latest > installed
             message = hasUpdate
