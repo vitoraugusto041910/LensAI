@@ -16,7 +16,11 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
-        run: xcodegen generate
+        run: |
+          pwd
+          ls -la
+          xcodegen dump --spec project.yml
+          xcodegen generate --spec project.yml
       - name: Build for iPhone
         run: xcodebuild -project LensAI.xcodeproj -scheme LensAI -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' build
       - name: Package unsigned IPA for Sideloadly
