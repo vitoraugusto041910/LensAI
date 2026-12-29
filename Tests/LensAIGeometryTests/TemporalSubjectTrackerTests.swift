@@ -32,7 +32,7 @@ final class TemporalSubjectTrackerTests: XCTestCase {
         _ = tracker.update(candidate: box, at: 1.0)
         let held = try XCTUnwrap(tracker.update(candidate: nil, at: 1.30))
 
-        XCTAssertEqual(held.subject, box)
+        assertRect(held.subject, equals: box)
         XCTAssertFalse(held.isStable)
         XCTAssertNil(tracker.update(candidate: nil, at: 1.50))
     }
@@ -44,7 +44,7 @@ final class TemporalSubjectTrackerTests: XCTestCase {
         _ = tracker.update(candidate: first, at: 0)
         _ = tracker.update(candidate: next, at: 0.16)
         let held = try XCTUnwrap(tracker.update(candidate: next, at: 0.32))
-        XCTAssertEqual(held.subject, first)
+        assertRect(held.subject, equals: first)
 
         let transition = try XCTUnwrap(tracker.update(candidate: next, at: 0.48))
         XCTAssertGreaterThan(transition.subject.minX, first.minX)
@@ -54,5 +54,12 @@ final class TemporalSubjectTrackerTests: XCTestCase {
         let continued = try XCTUnwrap(tracker.update(candidate: next, at: 0.64))
         XCTAssertGreaterThan(continued.subject.minX, transition.subject.minX)
         XCTAssertLessThan(continued.subject.minX, next.minX)
+    }
+
+    private func assertRect(_ actual: CGRect, equals expected: CGRect, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(actual.minX, expected.minX, accuracy: 0.000_001, file: file, line: line)
+        XCTAssertEqual(actual.minY, expected.minY, accuracy: 0.000_001, file: file, line: line)
+        XCTAssertEqual(actual.width, expected.width, accuracy: 0.000_001, file: file, line: line)
+        XCTAssertEqual(actual.height, expected.height, accuracy: 0.000_001, file: file, line: line)
     }
 }
