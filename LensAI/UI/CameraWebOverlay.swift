@@ -42,8 +42,7 @@ struct CameraWebOverlay: UIViewRepresentable {
             camera.$suggestion.receive(on: DispatchQueue.main).sink { [weak self] suggestion in
                 guard let self else { return }
                 let rect = suggestion?.subject ?? .zero
-                let payload: [String: CGFloat] = ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height]
-                self.call("lensAIFrame", payload)
+                self.call("lensAIFrame", FramePayload(rect))
             }.store(in: &subscriptions)
             camera.$state.receive(on: DispatchQueue.main).sink { [weak self] state in
                 self?.call("lensAIStatus", Self.statusText(state))
@@ -88,7 +87,7 @@ struct CameraWebOverlay: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             call("lensAIStatus", Self.statusText(camera.state))
             let rect = camera.suggestion?.subject ?? .zero
-            call("lensAIFrame", ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height])
+            call("lensAIFrame", FramePayload(rect))
             Task { await checkUpdate(apply: false) }
         }
 
@@ -137,6 +136,27 @@ struct CameraWebOverlay: UIViewRepresentable {
             let assets: [Asset]
         }
 
+        private struct FramePayload: Encodable {
+            let x: Double
+            let y: Double
+            let width: Double
+            let height: Double
+
+            init(_ rect: CGRect) {
+                func finite(_ value: CGFloat) -> Double { value.isFinite ? Double(value) : 0 }
+                x = finite(rect.minX)
+                y = finite(rect.minY)
+                width = finite(rect.width)
+                height = finite(rect.height)
+            }
+        }
+
+        private struct UpdatePayload: Encodable {
+            let available: Bool
+            let apply: Bool
+            let message: String
+        }
+
         private func checkUpdate(apply: Bool) async {
             do {
                 var request = URLRequest(url: manifestURL, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: 20)
@@ -151,8 +171,8 @@ struct CameraWebOverlay: UIViewRepresentable {
                     .flatMap { Int(String(body[$0]).replacingOccurrences(of: "UI-Build:", with: "").trimmingCharacters(in: .whitespaces)) } ?? 0
                 let current = max(UserDefaults.standard.integer(forKey: updateKey), bundledBuild())
                 let available = latest > current
-                call("lensAIUpdateState", ["available": available, "apply": apply,
-                                            "message": available ? "Há atualização de interface disponível." : "LensAI atualizado."])
+                call("lensAIUpdateState", UpdatePayload(available: available, apply: apply,
+                                                         message: available ? "Há atualização de interface disponível." : "LensAI atualizado."))
                 guard apply, available,
                       let assetURL = release.assets.first(where: { $0.name == "LensAI-UI.html" })?.browser_download_url else { return }
                 let (htmlData, htmlResponse) = try await URLSession.shared.data(from: assetURL)
@@ -165,12 +185,12 @@ struct CameraWebOverlay: UIViewRepresentable {
                 UserDefaults.standard.set(latest, forKey: updateKey)
                 webView?.loadFileURL(destination, allowingReadAccessTo: destination.deletingLastPathComponent())
             } catch {
-                if apply { call("lensAIUpdateState", ["available": false, "message": "Não foi possível baixar a atualização."]) }
+                if apply { call("lensAIUpdateState", UpdatePayload(available: false, apply: true, message: "Não foi possível baixar a atualização.")) }
             }
         }
 
-        private func call(_ function: String, _ value: Any) {
-            guard let data = try? JSONSerialization.data(withJSONObject: value), let json = String(data: data, encoding: .utf8) else { return }
+        private func call<Value: Encodable>(_ function: String, _ value: Value) {
+            guard let data = try? JSONEncoder().encode(value), let json = String(data: data, encoding: .utf8) else { return }
             DispatchQueue.main.async { [weak self] in self?.webView?.evaluateJavaScript("window.\(function) && window.\(function)(\(json));") }
         }
 
