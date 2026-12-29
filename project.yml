@@ -20,12 +20,19 @@ targets:
     deploymentTarget: "16.0"
     sources:
       - path: LensAI
-        excludes: ["Resources/**"]
+        excludes:
+          - "Info.plist"
+          - "Resources/**"
     info:
+      path: LensAI/Info.plist
       properties:
+        CFBundleDevelopmentRegion: pt_BR
         CFBundleDisplayName: LensAI
         NSCameraUsageDescription: LensAI usa a câmera para mostrar a cena e capturar suas fotografias.
         NSPhotoLibraryAddUsageDescription: LensAI precisa adicionar as fotografias capturadas à sua biblioteca.
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        UIDeviceFamily: [1]
         UIRequiredDeviceCapabilities: [arm64]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIUserInterfaceStyle: Dark
