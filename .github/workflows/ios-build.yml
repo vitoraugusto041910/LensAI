@@ -14,16 +14,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
-        run: |
-          curl -L --fail --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
-          ditto -x -k "$RUNNER_TEMP/xcodegen.zip" "$RUNNER_TEMP/xcodegen"
-          sudo "$RUNNER_TEMP/xcodegen/xcodegen/install.sh" /usr/local
-          xcodegen --version
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
       - name: Generate Xcode project
         run: |
           pwd
           ls -la
-          xcodegen dump --spec project.yml
+          xcodegen --version
           xcodegen generate --spec project.yml
       - name: Build for iPhone
         run: xcodebuild -project LensAI.xcodeproj -scheme LensAI -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' build
