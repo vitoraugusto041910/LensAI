@@ -24,6 +24,8 @@ final class CameraManager: NSObject, ObservableObject {
     private var isConfigured = false
     private var activeCamera: AVCaptureDevice?
     private var captureDelegate: PhotoCaptureDelegate?
+    private var currentOrientation: AVCaptureVideoOrientation = .portrait
+    private var previewSize = CGSize.zero
 
     override init() {
         super.init()
@@ -76,7 +78,10 @@ final class CameraManager: NSObject, ObservableObject {
                 self.session.addInput(input)
                 self.activeCamera = device
                 self.publishZoomState(for: device, preferredFactor: 1)
-                DispatchQueue.main.async { self.cameraPosition = next }
+                DispatchQueue.main.async {
+                    self.cameraPosition = next
+                    self.updateSceneAnalyzerConfiguration()
+                }
             }
             self.session.commitConfiguration()
         }
@@ -99,28 +104,41 @@ final class CameraManager: NSObject, ObservableObject {
     }
 
     func updateOrientation(_ orientation: AVCaptureVideoOrientation) {
-        let visionOrientation: CGImagePropertyOrientation
-        switch orientation {
-        case .portrait: visionOrientation = cameraPosition == .front ? .leftMirrored : .right
-        case .portraitUpsideDown: visionOrientation = cameraPosition == .front ? .rightMirrored : .left
-        case .landscapeLeft: visionOrientation = cameraPosition == .front ? .downMirrored : .up
-        case .landscapeRight: visionOrientation = cameraPosition == .front ? .upMirrored : .down
-        @unknown default: visionOrientation = .right
-        }
-        sceneAnalyzer.setOrientation(visionOrientation)
+        currentOrientation = orientation
+        updateSceneAnalyzerConfiguration()
         sessionQueue.async { [weak self] in
             guard let self else { return }
             if let connection = self.photoOutput.connection(with: .video), connection.isVideoOrientationSupported {
                 connection.videoOrientation = orientation
             }
             if let connection = self.videoOutput.connection(with: .video), connection.isVideoOrientationSupported {
-                connection.videoOrientation = orientation
-            }
-            if let connection = self.session.connections.first(where: { $0.inputPorts.contains { $0.mediaType == .video } }),
-               connection.isVideoOrientationSupported {
-                connection.videoOrientation = orientation
+                // Keep analysis buffers in sensor orientation; Vision applies the display rotation once.
+                connection.videoOrientation = .landscapeRight
+                if connection.isVideoMirroringSupported {
+                    connection.automaticallyAdjustsVideoMirroring = false
+                    connection.isVideoMirrored = false
+                }
             }
         }
+    }
+
+    func updatePreviewSize(_ size: CGSize) {
+        guard size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0 else { return }
+        guard abs(size.width - previewSize.width) > 0.5 || abs(size.height - previewSize.height) > 0.5 else { return }
+        previewSize = size
+        updateSceneAnalyzerConfiguration()
+    }
+
+    private func updateSceneAnalyzerConfiguration() {
+        let orientation: CGImagePropertyOrientation
+        switch currentOrientation {
+        case .portrait: orientation = .right
+        case .portraitUpsideDown: orientation = .left
+        case .landscapeLeft: orientation = .down
+        case .landscapeRight: orientation = .up
+        @unknown default: orientation = .right
+        }
+        sceneAnalyzer.setConfiguration(orientation: orientation, isMirrored: cameraPosition == .front, previewSize: previewSize)
     }
 
     func capturePhoto() {

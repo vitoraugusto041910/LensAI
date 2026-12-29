@@ -8,7 +8,12 @@ struct CameraView: View {
 
     var body: some View {
         ZStack {
-            CameraPreview(session: camera.session, orientation: orientation).ignoresSafeArea()
+            CameraPreview(
+                session: camera.session,
+                orientation: orientation,
+                isFrontCamera: camera.cameraPosition == .front,
+                onViewportSize: camera.updatePreviewSize
+            ).ignoresSafeArea()
             CameraWebOverlay(camera: camera).ignoresSafeArea()
         }
         .background(Color.black)

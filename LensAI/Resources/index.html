@@ -111,10 +111,11 @@
       const box = readFrame(), cx = live.x + live.width/2, cy = live.y + live.height/2;
       const aimX = box.x + box.width * .5, aimY = box.y + box.height * .5;
       const dx = aimX - cx, dy = aimY - cy;
+      if (!live.isStable) { setStatus("Acompanhe o assunto e estabilize o iPhone"); return; }
       if (Math.abs(dx) > .065) setStatus(dx > 0 ? "Mova o celular para a esquerda" : "Mova o celular para a direita");
       else if (Math.abs(dy) > .07) setStatus(dy > 0 ? "Incline o celular para cima" : "Incline o celular para baixo");
-      else if (live.width > box.width * .82 || live.height > box.height * .82) setStatus("Afaste um pouco o celular");
-      else if (live.width < box.width * .34 && live.height < box.height * .34) setStatus("Aproxime um pouco o celular");
+      else if (live.width > box.width * .88 || live.height > box.height * .88) setStatus("Afaste um pouco o celular");
+      else if (live.width < box.width * .32 && live.height < box.height * .32) setStatus("Aproxime um pouco o celular");
       else setStatus(locked ? "Boa composição · mantenha o quadro" : "Arraste a alça para ajustar · solte para travar");
     }
     window.lensAIStatus = (text) => { status.textContent = text; capture.disabled = text !== "Análise local ativa" && text !== "Fotografia salva"; };
@@ -136,7 +137,7 @@
     };
     window.lensAIFrame = (r) => {
       if (!r || r.width <= 0 || r.height <= 0) { live = null; if (!locked && !gesture) frame.style.display = "none"; coach(); return; }
-      live = { x:r.x, y:1-r.y-r.height, width:r.width, height:r.height };
+      live = { x:r.x, y:r.y, width:r.width, height:r.height, isStable:r.isStable === true };
       if (!locked && !gesture) initialFrame(live);
       coach();
     };

@@ -42,7 +42,7 @@ struct CameraWebOverlay: UIViewRepresentable {
             camera.$suggestion.receive(on: DispatchQueue.main).sink { [weak self] suggestion in
                 guard let self else { return }
                 let rect = suggestion?.subject ?? .zero
-                self.call("lensAIFrame", FramePayload(rect))
+                self.call("lensAIFrame", FramePayload(rect, isStable: suggestion?.isStable ?? false))
             }.store(in: &subscriptions)
             camera.$state.receive(on: DispatchQueue.main).sink { [weak self] state in
                 self?.call("lensAIStatus", Self.statusText(state))
@@ -91,8 +91,9 @@ struct CameraWebOverlay: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             call("lensAIStatus", Self.statusText(camera.state))
-            let rect = camera.suggestion?.subject ?? .zero
-            call("lensAIFrame", FramePayload(rect))
+            let suggestion = camera.suggestion
+            let rect = suggestion?.subject ?? .zero
+            call("lensAIFrame", FramePayload(rect, isStable: suggestion?.isStable ?? false))
             call("lensAIZoom", ZoomPayload(factor: camera.zoomFactor, stops: camera.zoomStops))
             Task { await checkUpdate(apply: false) }
         }
@@ -147,13 +148,15 @@ struct CameraWebOverlay: UIViewRepresentable {
             let y: Double
             let width: Double
             let height: Double
+            let isStable: Bool
 
-            init(_ rect: CGRect) {
+            init(_ rect: CGRect, isStable: Bool) {
                 func finite(_ value: CGFloat) -> Double { value.isFinite ? Double(value) : 0 }
                 x = finite(rect.minX)
                 y = finite(rect.minY)
                 width = finite(rect.width)
                 height = finite(rect.height)
+                self.isStable = isStable
             }
         }
 
