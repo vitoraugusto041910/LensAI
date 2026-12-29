@@ -1,6 +1,7 @@
 import AVFoundation
 import Photos
 import SwiftUI
+import ImageIO
 
 @MainActor
 final class CameraManager: NSObject, ObservableObject {
@@ -10,12 +11,21 @@ final class CameraManager: NSObject, ObservableObject {
 
     @Published private(set) var state: State = .idle
     @Published private(set) var cameraPosition: AVCaptureDevice.Position = .back
+    @Published private(set) var suggestion: CompositionSuggestion?
     let session = AVCaptureSession()
 
     private let sessionQueue = DispatchQueue(label: "com.lensai.camera.session", qos: .userInitiated)
     private let photoOutput = AVCapturePhotoOutput()
+    private let videoOutput = AVCaptureVideoDataOutput()
+    private let analysisQueue = DispatchQueue(label: "com.lensai.camera.analysis", qos: .userInitiated)
+    private let sceneAnalyzer = SceneAnalyzer()
     private var isConfigured = false
     private var captureDelegate: PhotoCaptureDelegate?
+
+    override init() {
+        super.init()
+        sceneAnalyzer.onSuggestion = { [weak self] suggestion in self?.suggestion = suggestion }
+    }
 
     func start() {
         guard state != .requestingPermission else { return }
@@ -68,9 +78,21 @@ final class CameraManager: NSObject, ObservableObject {
     }
 
     func updateOrientation(_ orientation: AVCaptureVideoOrientation) {
+        let visionOrientation: CGImagePropertyOrientation
+        switch orientation {
+        case .portrait: visionOrientation = cameraPosition == .front ? .leftMirrored : .right
+        case .portraitUpsideDown: visionOrientation = cameraPosition == .front ? .rightMirrored : .left
+        case .landscapeLeft: visionOrientation = cameraPosition == .front ? .downMirrored : .up
+        case .landscapeRight: visionOrientation = cameraPosition == .front ? .upMirrored : .down
+        @unknown default: visionOrientation = .right
+        }
+        sceneAnalyzer.setOrientation(visionOrientation)
         sessionQueue.async { [weak self] in
             guard let self else { return }
             if let connection = self.photoOutput.connection(with: .video), connection.isVideoOrientationSupported {
+                connection.videoOrientation = orientation
+            }
+            if let connection = self.videoOutput.connection(with: .video), connection.isVideoOrientationSupported {
                 connection.videoOrientation = orientation
             }
             if let connection = self.session.connections.first(where: { $0.inputPorts.contains { $0.mediaType == .video } }),
@@ -123,6 +145,12 @@ final class CameraManager: NSObject, ObservableObject {
                 }
                 self.session.addInput(input)
                 self.session.addOutput(self.photoOutput)
+                self.videoOutput.alwaysDiscardsLateVideoFrames = true
+                self.videoOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+                if self.session.canAddOutput(self.videoOutput) {
+                    self.session.addOutput(self.videoOutput)
+                    self.videoOutput.setSampleBufferDelegate(self.sceneAnalyzer, queue: self.analysisQueue)
+                }
                 self.photoOutput.maxPhotoQualityPrioritization = .quality
                 self.session.commitConfiguration()
                 self.isConfigured = true

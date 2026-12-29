@@ -5,14 +5,17 @@ import UIKit
 
 struct CameraView: View {
     @ObservedObject var camera: CameraManager
+    @StateObject private var updater = UpdateChecker()
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var selectedImage: UIImage?
     @State private var dismissedMessage: String?
     @State private var videoOrientation: AVCaptureVideoOrientation = .portrait
+    @State private var showUpdateMessage = false
 
     var body: some View {
         ZStack {
             CameraPreview(session: camera.session, orientation: videoOrientation).ignoresSafeArea()
+            compositionOverlay
             LinearGradient(colors: [.black.opacity(0.48), .clear, .clear, .black.opacity(0.58)], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
 
@@ -30,6 +33,7 @@ struct CameraView: View {
         .onAppear {
             camera.start()
             updateOrientation(UIDevice.current.orientation)
+            Task { await updater.check() }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
             updateOrientation(UIDevice.current.orientation)
@@ -50,6 +54,9 @@ struct CameraView: View {
         .alert("LensAI", isPresented: Binding(get: { message != nil }, set: { if !$0 { dismissedMessage = message } })) {
             Button("OK", role: .cancel) { }
         } message: { Text(message ?? "") }
+        .alert("Atualização", isPresented: $showUpdateMessage) {
+            Button("OK", role: .cancel) { }
+        } message: { Text(updater.message) }
     }
 
     private var header: some View {
@@ -61,16 +68,24 @@ struct CameraView: View {
             }
             Spacer()
             Button {
-                if let url = URL(string: "https://github.com/vitoraugusto041910/LensAI/releases/latest") {
-                    UIApplication.shared.open(url)
+                Task {
+                    await updater.check()
+                    showUpdateMessage = true
                 }
             } label: {
                 Image(systemName: "arrow.clockwise").font(.system(size: 17, weight: .medium))
                     .foregroundStyle(.white.opacity(0.9)).frame(width: 44, height: 44)
                     .background(.ultraThinMaterial, in: Circle())
                     .overlay(Circle().stroke(.white.opacity(0.15), lineWidth: 1))
+                    .overlay(alignment: .topTrailing) {
+                        if updater.hasUpdate {
+                            Image(systemName: "exclamationmark.circle.fill")
+                                .font(.system(size: 15, weight: .bold)).foregroundStyle(.red)
+                                .background(.white, in: Circle()).offset(x: 3, y: -3)
+                        }
+                    }
             }
-            .accessibilityLabel("Abrir a versão mais recente para atualizar")
+            .accessibilityLabel(updater.hasUpdate ? "Atualização disponível" : "Verificar atualizações")
         }
         .foregroundStyle(.white)
     }
@@ -78,7 +93,7 @@ struct CameraView: View {
     private var status: some View {
         HStack(spacing: 8) {
             Circle().fill(isReady ? Color(red: 1, green: 0.82, blue: 0.16) : .white.opacity(0.5)).frame(width: 6, height: 6)
-            Text(statusText).font(.system(size: 11, weight: .medium)).tracking(0.5)
+            Text(camera.suggestion.map(compositionText) ?? statusText).font(.system(size: 11, weight: .medium)).tracking(0.5)
         }
         .foregroundStyle(.white.opacity(0.9))
         .padding(.horizontal, 14).padding(.vertical, 9)
@@ -113,6 +128,45 @@ struct CameraView: View {
             .accessibilityLabel("Alternar câmera")
         }
         .padding(.horizontal, 2)
+    }
+
+    private var compositionOverlay: some View {
+        GeometryReader { geometry in
+            if let suggestion = camera.suggestion {
+                let box = suggestion.subject
+                let frame = CGRect(x: box.minX * geometry.size.width,
+                                   y: (1 - box.maxY) * geometry.size.height,
+                                   width: box.width * geometry.size.width,
+                                   height: box.height * geometry.size.height)
+                let targetX = suggestion.targetX * geometry.size.width
+                ZStack {
+                    Path { path in
+                        path.move(to: CGPoint(x: targetX, y: geometry.size.height * 0.14))
+                        path.addLine(to: CGPoint(x: targetX, y: geometry.size.height * 0.86))
+                    }
+                    .stroke(Color.yellow.opacity(0.42), style: StrokeStyle(lineWidth: 1, dash: [5, 7]))
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(Color.yellow, lineWidth: 2)
+                        .frame(width: max(frame.width, 56), height: max(frame.height, 72))
+                        .position(x: frame.midX, y: frame.midY)
+                    Circle().fill(Color.yellow).frame(width: 8, height: 8)
+                        .position(x: targetX, y: geometry.size.height * 0.5)
+                }
+                .animation(.easeOut(duration: 0.16), value: suggestion.subject)
+            }
+        }
+        .allowsHitTesting(false)
+        .ignoresSafeArea()
+    }
+
+    private func compositionText(_ suggestion: CompositionSuggestion) -> String {
+        switch suggestion.move {
+        case .left: return "Mova o celular para a esquerda"
+        case .right: return "Mova o celular para a direita"
+        case .up: return "Incline o celular para cima"
+        case .down: return "Incline o celular para baixo"
+        case .hold: return "Boa composição · mantenha"
+        }
     }
 
     private var isReady: Bool { camera.state == .ready || camera.state == .saved }
