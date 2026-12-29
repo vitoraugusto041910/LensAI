@@ -1,0 +1,48 @@
+name: Build LensAI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: LensAI
+        run: xcodegen generate
+      - name: Build for iPhone
+        run: xcodebuild -project LensAI/LensAI.xcodeproj -scheme LensAI -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath LensAI/build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' build
+      - name: Package unsigned IPA for Sideloadly
+        working-directory: LensAI
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/LensAI.app"
+          test -d "$APP_PATH"
+          rm -rf Payload LensAI.ipa
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r -y LensAI.ipa Payload
+          test -f LensAI.ipa
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LensAI-ipa
+          path: LensAI/LensAI.ipa
+          retention-days: 30
+      - name: Publish latest IPA release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: lensai-latest
+          name: LensAI latest
+          body: IPA sem assinatura para instalar pelo Sideloadly. Baixe LensAI.ipa nos assets desta release.
+          files: LensAI/LensAI.ipa
+          overwrite_files: true
+          make_latest: false

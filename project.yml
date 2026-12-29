@@ -1,0 +1,37 @@
+name: LensAI
+options:
+  bundleIdPrefix: com.lensai
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+  developmentLanguage: pt-BR
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    SUPPORTS_MACCATALYST: NO
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+targets:
+  LensAI:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: LensAI
+        excludes: ["Resources/**"]
+    info:
+      properties:
+        CFBundleDisplayName: LensAI
+        NSCameraUsageDescription: LensAI usa a câmera para mostrar a cena e capturar suas fotografias.
+        NSPhotoLibraryAddUsageDescription: LensAI precisa adicionar as fotografias capturadas à sua biblioteca.
+        UIRequiredDeviceCapabilities: [arm64]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIUserInterfaceStyle: Dark
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lensai.ios
+        PRODUCT_NAME: LensAI
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
