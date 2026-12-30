@@ -9,10 +9,7 @@
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; color: white; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; }
     .ui { position: fixed; z-index: 3; inset: 0; padding: max(16px, env(safe-area-inset-top)) 24px max(20px, env(safe-area-inset-bottom)); pointer-events: none; display: flex; flex-direction: column; }
-    header { display: flex; align-items: center; justify-content: space-between; }
-    .brand { font-size: 23px; font-weight: 750; letter-spacing: 2px; }
-    .brand span { color: var(--yellow); }
-    .subtitle { margin-top: 3px; font-size: 9px; font-weight: 650; letter-spacing: 2px; color: #ffffffa8; }
+    header { margin: calc(-1 * max(16px, env(safe-area-inset-top))) -24px 0; padding: calc(max(16px, env(safe-area-inset-top)) + 7px) 24px 7px; min-height: 61px; display: flex; align-items: center; justify-content: flex-end; background: #08090b; }
     button { color: white; border: 0; font: inherit; pointer-events: auto; }
     .round { width: 46px; height: 46px; display: grid; place-items: center; border: 1px solid #ffffff25; border-radius: 50%; background: var(--glass); backdrop-filter: blur(18px); font-size: 19px; position: relative; }
     .badge { position: absolute; right: -1px; top: -2px; width: 17px; height: 17px; border-radius: 50%; background: #ff3737; color: white; font-size: 12px; line-height: 17px; font-weight: 800; box-shadow: 0 0 0 2px #17191d; }
@@ -37,16 +34,17 @@
     #scan { position: absolute; right: 25px; top: calc(max(16px, env(safe-area-inset-top)) + 62px); width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; pointer-events: auto; color: #fff; background: var(--glass); border: 1px solid #ffffff30; backdrop-filter: blur(16px); }
     #guideToggle { position: absolute; left: 25px; top: calc(max(16px, env(safe-area-inset-top)) + 62px); height: 42px; padding: 0 15px; border-radius: 22px; pointer-events: auto; color: #fff; background: var(--glass); border: 1px solid #ffffff30; backdrop-filter: blur(16px); font-size: 12px; font-weight: 700; letter-spacing: .6px; }
     #guideToggle.active { color: #171717; background: var(--yellow); border-color: var(--yellow); }
-    #zoom-controls { position: absolute; left: 50%; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 82px); transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 7px; padding: 5px 8px; border-radius: 24px; background: rgba(10, 12, 15, .48); border: 1px solid #ffffff16; backdrop-filter: blur(16px); pointer-events: auto; }
+    #zoom-controls { position: absolute; left: 50%; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 98px); transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 7px; padding: 5px 8px; border-radius: 24px; background: rgba(10, 12, 15, .48); border: 1px solid #ffffff16; backdrop-filter: blur(16px); pointer-events: auto; }
     #zoom-controls[hidden] { display: none; }
+    #ratio-controls { position: absolute; left: 50%; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 144px); transform: translateX(-50%); display: flex; gap: 5px; padding: 4px; border-radius: 20px; background: rgba(10, 12, 15, .55); border: 1px solid #ffffff16; backdrop-filter: blur(16px); pointer-events: auto; }
     .zoom-stop { min-width: 42px; height: 32px; padding: 0 9px; border-radius: 18px; background: transparent; color: #ffffffd0; font-size: 12px; font-weight: 650; }
     .zoom-stop.active { background: var(--yellow); color: #171717; box-shadow: 0 2px 10px #ffe12e40; }
     footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .control { width: 54px; height: 54px; font-size: 20px; }
     .capture { width: 72px; height: 72px; border-radius: 50%; border: 5px solid #ffffff75; background: white; background-clip: padding-box; box-shadow: 0 5px 18px #0005; }
     .capture:disabled { opacity: .55; }
-    .status { position: absolute; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 128px); left: 50%; transform: translateX(-50%); max-width: calc(100% - 100px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 9px 14px; border-radius: 24px; background: var(--glass); color: #fffffff0; font-size: 11px; letter-spacing: .3px; backdrop-filter: blur(16px); }
-    #toast { position: fixed; left: 50%; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 158px); transform: translate(-50%, 8px); opacity: 0; transition: .2s; padding: 10px 14px; border-radius: 12px; background: #16181de8; font-size: 12px; text-align: center; pointer-events: none; }
+    .status { position: absolute; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 186px); left: 50%; transform: translateX(-50%); max-width: calc(100% - 100px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 9px 14px; border-radius: 24px; background: var(--glass); color: #fffffff0; font-size: 11px; letter-spacing: .3px; backdrop-filter: blur(16px); }
+    #toast { position: fixed; left: 50%; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 216px); transform: translate(-50%, 8px); opacity: 0; transition: .2s; padding: 10px 14px; border-radius: 12px; background: #16181de8; font-size: 12px; text-align: center; pointer-events: none; }
     #toast.show { opacity: 1; transform: translate(-50%, 0); }
   </style>
 </head>
@@ -60,11 +58,11 @@
   </div>
   <div class="ui">
     <header>
-      <div><div class="brand">LENS<span>AI</span></div><div class="subtitle">CÂMERA INTELIGENTE</div></div>
       <button id="update" class="round" aria-label="Atualizar interface">↻<span id="badge" class="badge" hidden>!</span></button>
     </header>
     <div class="stage"></div>
     <div id="zoom-controls" aria-label="Zoom da câmera" hidden></div>
+    <div id="ratio-controls" aria-label="Proporção da fotografia"></div>
     <div id="status" class="status">Preparando câmera</div>
     <footer>
       <button id="gallery" class="round control" aria-label="Abrir fotos recentes">▧</button>
@@ -79,7 +77,7 @@
     const frame = document.getElementById("frame"), handle = document.getElementById("handle");
     const target = document.getElementById("target"), dot = document.getElementById("dot");
     const status = document.getElementById("status"), badge = document.getElementById("badge"), capture = document.getElementById("capture");
-    let live = null, locked = false, guideActive = false, gesture = null, toastTimer, preferredThird = .33;
+    let live = null, locked = false, guideActive = false, gesture = null, toastTimer, preferredThird = .33, selectedRatio = "4:3";
     let readySamples = 0, outSamples = 0, achieved = false;
     const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
     function showToast(message) { const el = document.getElementById("toast"); el.textContent = message; el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 3000); }
@@ -101,7 +99,7 @@
       dot.style.left = `${(x - box.width * .4) * 100}%`; dot.style.top = `${y * 100}%`;
     }
     function initialFrame(r) {
-      if (r.targetWidth > 0 && r.targetHeight > 0) return setFrame({ x:r.targetX, y:r.targetY, width:r.targetWidth, height:r.targetHeight });
+      if (r.targetWidth > 0 && r.targetHeight > 0) return setFrame(fitAspect({ x:r.targetX, y:r.targetY, width:r.targetWidth, height:r.targetHeight }));
       const w = innerWidth, h = innerHeight;
       const subjectW = Math.max(r.width, .14), subjectH = Math.max(r.height, .13);
       const height = clamp(subjectH * 1.65, .25, .52);
@@ -109,7 +107,16 @@
       const cx = r.x + r.width / 2, cy = r.y + r.height / 2;
       preferredThird = cx < .5 ? .333 : .667;
       const box = { x: preferredThird - width/2, y: clamp(cy - height/2, .13, .74), width, height };
-      return setFrame(box);
+      return setFrame(fitAspect(box));
+    }
+    function fitAspect(box) {
+      const portrait = innerHeight >= innerWidth;
+      const ratio = selectedRatio === "4:3" ? (portrait ? .75 : 4/3) : (portrait ? 9/16 : 16/9);
+      const normalizedRatio = ratio * innerHeight / innerWidth;
+      const width = Math.min(.88, .68 * normalizedRatio);
+      const height = width / normalizedRatio;
+      const cx = box.x + box.width/2, cy = box.y + box.height/2;
+      return { x:clamp(cx-width/2,.03,.97-width), y:clamp(cy-height/2,.06,.90-height), width, height };
     }
     function coach() {
       if (!live || frame.style.display === "none") { setStatus(locked ? "Quadro travado · procurar assunto na cena" : "Aponte para um assunto para sugerir um quadro"); return; }
@@ -151,6 +158,17 @@
         controls.append(button);
       }
       controls.hidden = (zoom.stops || []).length < 2;
+    };
+    window.lensAIAspectRatio = (ratio) => {
+      selectedRatio = ratio === "16:9" ? "16:9" : "4:3";
+      const controls = document.getElementById("ratio-controls"); controls.replaceChildren();
+      for (const value of ["4:3", "16:9"]) {
+        const button = document.createElement("button");
+        button.className = `zoom-stop${selectedRatio === value ? " active" : ""}`;
+        button.type = "button"; button.textContent = value; button.setAttribute("aria-pressed", String(selectedRatio === value));
+        button.onclick = () => native("aspect", value); controls.append(button);
+      }
+      if (frame.style.display !== "none") setFrame(fitAspect(readFrame()));
     };
     window.lensAIFrame = (r) => {
       if (!r || r.width <= 0 || r.height <= 0) { live = null; if (!locked && !gesture) frame.style.display = "none"; coach(); return; }

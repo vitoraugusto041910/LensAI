@@ -1,7 +1,17 @@
 import AVFoundation
+import CoreGraphics
+import CoreImage
+import ImageIO
 import Photos
 import SwiftUI
-import ImageIO
+import UniformTypeIdentifiers
+
+enum PhotoAspectRatio: String, CaseIterable, Sendable {
+    case fourThree = "4:3"
+    case sixteenNine = "16:9"
+
+    var landscapeValue: CGFloat { self == .fourThree ? 4.0 / 3.0 : 16.0 / 9.0 }
+}
 
 @MainActor
 final class CameraManager: NSObject, ObservableObject {
@@ -14,6 +24,7 @@ final class CameraManager: NSObject, ObservableObject {
     @Published private(set) var suggestion: CompositionSuggestion?
     @Published private(set) var zoomFactor: Double = 1
     @Published private(set) var zoomStops: [Double] = [1]
+    @Published private(set) var aspectRatio: PhotoAspectRatio = .fourThree
     let session = AVCaptureSession()
 
     private let sessionQueue = DispatchQueue(label: "com.lensai.camera.session", qos: .userInitiated)
@@ -92,6 +103,28 @@ final class CameraManager: NSObject, ObservableObject {
         sessionQueue.async { [weak self] in
             guard let self, let device = self.activeCamera else { return }
             do {
+                if factor < 0.75, self.cameraPosition == .back,
+                   device.minAvailableVideoZoomFactor > 0.5,
+                   device.deviceType != .builtInUltraWideCamera,
+                   let ultraWide = self.ultraWideCameraDevice(),
+                   self.replaceActiveCamera(with: ultraWide) {
+                    try ultraWide.lockForConfiguration()
+                    ultraWide.videoZoomFactor = 1
+                    ultraWide.unlockForConfiguration()
+                    DispatchQueue.main.async { self.zoomFactor = 0.5 }
+                    return
+                }
+                if factor >= 0.75, self.cameraPosition == .back,
+                   device.deviceType == .builtInUltraWideCamera,
+                   let mainCamera = self.cameraDevice(position: .back),
+                   self.replaceActiveCamera(with: mainCamera) {
+                    try mainCamera.lockForConfiguration()
+                    let target = min(max(CGFloat(factor), mainCamera.minAvailableVideoZoomFactor), mainCamera.maxAvailableVideoZoomFactor)
+                    mainCamera.videoZoomFactor = target
+                    mainCamera.unlockForConfiguration()
+                    DispatchQueue.main.async { self.zoomFactor = Double(target) }
+                    return
+                }
                 try device.lockForConfiguration()
                 let target = min(max(CGFloat(factor), device.minAvailableVideoZoomFactor), device.maxAvailableVideoZoomFactor)
                 device.videoZoomFactor = target
@@ -101,6 +134,10 @@ final class CameraManager: NSObject, ObservableObject {
                 DispatchQueue.main.async { self.state = .failed("Não foi possível ajustar o zoom.") }
             }
         }
+    }
+
+    func setAspectRatio(_ ratio: PhotoAspectRatio) {
+        aspectRatio = ratio
     }
 
     func updateOrientation(_ orientation: AVCaptureVideoOrientation) {
@@ -151,6 +188,7 @@ final class CameraManager: NSObject, ObservableObject {
                     return
                 }
                 self.state = .saving
+                let ratio = self.aspectRatio
                 let settings = AVCapturePhotoSettings()
                 settings.photoQualityPrioritization = self.photoOutput.maxPhotoQualityPrioritization
                 let delegate = PhotoCaptureDelegate { [weak self] result in
@@ -158,7 +196,7 @@ final class CameraManager: NSObject, ObservableObject {
                         guard let self else { return }
                         self.captureDelegate = nil
                         switch result {
-                        case .success(let data): self.save(data)
+                        case .success(let data): self.save(data, ratio: ratio)
                         case .failure(let error): self.state = .failed(error.localizedDescription)
                         }
                     }
@@ -211,10 +249,35 @@ final class CameraManager: NSObject, ObservableObject {
         return nil
     }
 
+    private func ultraWideCameraDevice() -> AVCaptureDevice? {
+        AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInUltraWideCamera], mediaType: .video, position: .back).devices.first
+    }
+
+    /// Swaps only the active camera input, keeping photo and video outputs configured.
+    private func replaceActiveCamera(with device: AVCaptureDevice) -> Bool {
+        guard let replacement = try? AVCaptureDeviceInput(device: device) else { return false }
+        let previous = session.inputs.compactMap { $0 as? AVCaptureDeviceInput }.first
+        session.beginConfiguration()
+        if let previous { session.removeInput(previous) }
+        guard session.canAddInput(replacement) else {
+            if let previous, session.canAddInput(previous) { session.addInput(previous) }
+            session.commitConfiguration()
+            return false
+        }
+        session.addInput(replacement)
+        session.commitConfiguration()
+        activeCamera = device
+        return true
+    }
+
     private func publishZoomState(for device: AVCaptureDevice, preferredFactor: CGFloat) {
         let minimum = device.minAvailableVideoZoomFactor
         let maximum = min(device.maxAvailableVideoZoomFactor, device.activeFormat.videoMaxZoomFactor)
-        let stops = [0.5, 1.0, 2.0, 5.0].filter { CGFloat($0) >= minimum - 0.01 && CGFloat($0) <= maximum + 0.01 }
+        let hasUltraWideLens = device.position == .back && ultraWideCameraDevice() != nil
+        let stops = [0.5, 1.0, 2.0, 5.0].filter {
+            if $0 == 0.5 { return hasUltraWideLens || CGFloat($0) >= minimum - 0.01 }
+            return CGFloat($0) >= minimum - 0.01 && CGFloat($0) <= maximum + 0.01
+        }
         let availableStops = stops.isEmpty ? [Double(minimum)] : stops
         let factor = min(max(preferredFactor, minimum), maximum)
         DispatchQueue.main.async {
@@ -231,7 +294,18 @@ final class CameraManager: NSObject, ObservableObject {
         }
     }
 
-    private func save(_ data: Data) {
+    private func save(_ data: Data, ratio: PhotoAspectRatio) {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            do {
+                let cropped = try PhotoImageCropper.crop(data, to: ratio)
+                Task { @MainActor in self?.store(cropped) }
+            } catch {
+                Task { @MainActor in self?.state = .failed("NÃ£o foi possÃ­vel preparar a proporÃ§Ã£o da foto.") }
+            }
+        }
+    }
+
+    private func store(_ data: Data) {
         PHPhotoLibrary.shared().performChanges {
             let request = PHAssetCreationRequest.forAsset()
             request.addResource(with: .photo, data: data, options: nil)
@@ -241,6 +315,28 @@ final class CameraManager: NSObject, ObservableObject {
             }
         }
     }
+}
+
+private enum PhotoImageCropper {
+    private static let context = CIContext(options: [.cacheIntermediates: false])
+
+    static func crop(_ data: Data, to ratio: PhotoAspectRatio) throws -> Data {
+        guard let image = CIImage(data: data, options: [.applyOrientationProperty: true]) else { throw CropError.invalidImage }
+        let extent = image.extent.integral
+        guard extent.width > 0, extent.height > 0 else { throw CropError.invalidImage }
+        let landscapeRatio = ratio.landscapeValue
+        let targetRatio = extent.width >= extent.height ? landscapeRatio : 1 / landscapeRatio
+        guard let localCrop = PhotoCropGeometry.centeredCropRect(sourceSize: extent.size, targetAspectRatio: targetRatio) else { throw CropError.invalidImage }
+        let cropRect = localCrop.offsetBy(dx: extent.minX, dy: extent.minY)
+        guard let cgImage = context.createCGImage(image.cropped(to: cropRect), from: cropRect) else { throw CropError.renderFailed }
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil) else { throw CropError.renderFailed }
+        CGImageDestinationAddImage(destination, cgImage, [kCGImageDestinationLossyCompressionQuality: 0.98] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { throw CropError.renderFailed }
+        return output as Data
+    }
+
+    private enum CropError: Error { case invalidImage, renderFailed }
 }
 
 private final class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {

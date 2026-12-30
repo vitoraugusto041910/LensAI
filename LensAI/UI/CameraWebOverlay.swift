@@ -52,6 +52,9 @@ struct CameraWebOverlay: UIViewRepresentable {
             camera.$zoomFactor.combineLatest(camera.$zoomStops).receive(on: DispatchQueue.main).sink { [weak self] factor, stops in
                 self?.call("lensAIZoom", ZoomPayload(factor: factor, stops: stops))
             }.store(in: &subscriptions)
+            camera.$aspectRatio.receive(on: DispatchQueue.main).sink { [weak self] ratio in
+                self?.call("lensAIAspectRatio", ratio.rawValue)
+            }.store(in: &subscriptions)
         }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -61,6 +64,8 @@ struct CameraWebOverlay: UIViewRepresentable {
             case "switch": camera.switchCamera()
             case "zoom":
                 if let factor = body["factor"] as? Double { camera.setZoom(factor) }
+            case "aspect":
+                if let value = body["value"] as? String, let ratio = PhotoAspectRatio(rawValue: value) { camera.setAspectRatio(ratio) }
             case "gallery": presentPhotoPicker()
             case "update": Task { await checkUpdate(apply: true) }
             case "check": Task { await checkUpdate(apply: false) }
@@ -99,6 +104,7 @@ struct CameraWebOverlay: UIViewRepresentable {
                                               isReliable: suggestion?.isReliable ?? false,
                                               horizonAngle: suggestion?.horizonAngle))
             call("lensAIZoom", ZoomPayload(factor: camera.zoomFactor, stops: camera.zoomStops))
+            call("lensAIAspectRatio", camera.aspectRatio.rawValue)
             Task { await checkUpdate(apply: false) }
         }
 

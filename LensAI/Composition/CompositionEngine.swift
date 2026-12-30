@@ -64,6 +64,20 @@ public enum CompositionEngine {
     }
 }
 
+public enum PhotoCropGeometry {
+    public static func centeredCropRect(sourceSize: CGSize, targetAspectRatio: CGFloat) -> CGRect? {
+        guard sourceSize.width.isFinite, sourceSize.height.isFinite, targetAspectRatio.isFinite,
+              sourceSize.width > 0, sourceSize.height > 0, targetAspectRatio > 0 else { return nil }
+        let sourceRatio = sourceSize.width / sourceSize.height
+        if sourceRatio > targetAspectRatio {
+            let width = sourceSize.height * targetAspectRatio
+            return CGRect(x: (sourceSize.width - width) / 2, y: 0, width: width, height: sourceSize.height)
+        }
+        let height = sourceSize.width / targetAspectRatio
+        return CGRect(x: 0, y: (sourceSize.height - height) / 2, width: sourceSize.width, height: height)
+    }
+}
+
 public enum GuideDirection: String, Equatable {
     case left, right, up, down, rotate, zoomIn, zoomOut, hold, achieved, unavailable
 }
