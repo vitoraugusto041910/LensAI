@@ -65,7 +65,8 @@ struct CameraWebOverlay: UIViewRepresentable {
             case "zoom":
                 if let factor = body["factor"] as? Double { camera.setZoom(factor) }
             case "aspect":
-                if let value = body["value"] as? String, let ratio = PhotoAspectRatio(rawValue: value) { camera.setAspectRatio(ratio) }
+                if let value = body["value"] as? String ?? body["factor"] as? String,
+                   let ratio = PhotoAspectRatio(rawValue: value) { camera.setAspectRatio(ratio) }
             case "gallery": presentPhotoPicker()
             case "update": Task { await checkUpdate(apply: true) }
             case "check": Task { await checkUpdate(apply: false) }

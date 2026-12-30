@@ -9,7 +9,7 @@
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; color: white; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; }
     .ui { position: fixed; z-index: 3; inset: 0; padding: max(16px, env(safe-area-inset-top)) 24px max(20px, env(safe-area-inset-bottom)); pointer-events: none; display: flex; flex-direction: column; }
-    header { margin: calc(-1 * max(16px, env(safe-area-inset-top))) -24px 0; padding: calc(max(16px, env(safe-area-inset-top)) + 7px) 24px 7px; min-height: 61px; display: flex; align-items: center; justify-content: flex-end; background: #08090b; }
+    header { margin: calc(-1 * max(16px, env(safe-area-inset-top))) -24px 0; padding: calc(max(16px, env(safe-area-inset-top)) + 7px) 24px 7px; min-height: 61px; display: flex; align-items: center; justify-content: flex-end; background: transparent; }
     button { color: white; border: 0; font: inherit; pointer-events: auto; }
     .round { width: 46px; height: 46px; display: grid; place-items: center; border: 1px solid #ffffff25; border-radius: 50%; background: var(--glass); backdrop-filter: blur(18px); font-size: 19px; position: relative; }
     .badge { position: absolute; right: -1px; top: -2px; width: 17px; height: 17px; border-radius: 50%; background: #ff3737; color: white; font-size: 12px; line-height: 17px; font-weight: 800; box-shadow: 0 0 0 2px #17191d; }
@@ -73,7 +73,7 @@
   <div id="toast"></div>
   <script>
     window.LENSAI_UI_VERSION = "__LENSAI_UI_VERSION__";
-    const native = (action, value) => window.webkit?.messageHandlers?.lensCamera?.postMessage({ action, factor:value });
+    const native = (action, value) => window.webkit?.messageHandlers?.lensCamera?.postMessage(action === "aspect" ? { action, value } : { action, factor:value });
     const frame = document.getElementById("frame"), handle = document.getElementById("handle");
     const target = document.getElementById("target"), dot = document.getElementById("dot");
     const status = document.getElementById("status"), badge = document.getElementById("badge"), capture = document.getElementById("capture");

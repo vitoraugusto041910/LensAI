@@ -13,9 +13,10 @@ struct CameraView: View {
                 orientation: orientation,
                 isFrontCamera: camera.cameraPosition == .front,
                 onViewportSize: camera.updatePreviewSize
-            ).ignoresSafeArea()
-            CameraWebOverlay(camera: camera).ignoresSafeArea()
+            )
+            CameraWebOverlay(camera: camera)
         }
+        .ignoresSafeArea()
         .background(Color.black)
         .preferredColorScheme(.dark)
         .onAppear {

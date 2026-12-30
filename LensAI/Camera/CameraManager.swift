@@ -103,16 +103,23 @@ final class CameraManager: NSObject, ObservableObject {
         sessionQueue.async { [weak self] in
             guard let self, let device = self.activeCamera else { return }
             do {
-                if factor < 0.75, self.cameraPosition == .back,
-                   device.minAvailableVideoZoomFactor > 0.5,
-                   device.deviceType != .builtInUltraWideCamera,
-                   let ultraWide = self.ultraWideCameraDevice(),
-                   self.replaceActiveCamera(with: ultraWide) {
-                    try ultraWide.lockForConfiguration()
-                    ultraWide.videoZoomFactor = 1
-                    ultraWide.unlockForConfiguration()
-                    DispatchQueue.main.async { self.zoomFactor = 0.5 }
-                    return
+                if factor < 0.75, self.cameraPosition == .back {
+                    if device.deviceType == .builtInUltraWideCamera {
+                        try device.lockForConfiguration()
+                        device.videoZoomFactor = 1
+                        device.unlockForConfiguration()
+                        DispatchQueue.main.async { self.zoomFactor = 0.5 }
+                        return
+                    }
+                    if device.minAvailableVideoZoomFactor > CGFloat(factor),
+                       let ultraWide = self.ultraWideCameraDevice(),
+                       self.replaceActiveCamera(with: ultraWide) {
+                        try ultraWide.lockForConfiguration()
+                        ultraWide.videoZoomFactor = 1
+                        ultraWide.unlockForConfiguration()
+                        DispatchQueue.main.async { self.zoomFactor = 0.5 }
+                        return
+                    }
                 }
                 if factor >= 0.75, self.cameraPosition == .back,
                    device.deviceType == .builtInUltraWideCamera,
