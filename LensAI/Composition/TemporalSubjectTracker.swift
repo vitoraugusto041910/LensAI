@@ -3,11 +3,15 @@ import Foundation
 
 public struct CompositionSuggestion: Equatable {
     public let subject: CGRect
-    public let isStable: Bool
+    public let targetFrame: CGRect
+    public let isReliable: Bool
+    public let horizonAngle: CGFloat?
 
-    public init(subject: CGRect, isStable: Bool) {
+    public init(subject: CGRect, targetFrame: CGRect? = nil, isReliable: Bool, horizonAngle: CGFloat? = nil) {
         self.subject = subject
-        self.isStable = isStable
+        self.targetFrame = targetFrame ?? subject
+        self.isReliable = isReliable
+        self.horizonAngle = horizonAngle
     }
 }
 
@@ -26,8 +30,8 @@ public final class TemporalSubjectTracker {
     private let holdDuration: TimeInterval = 0.45
     private let smoothing: CGFloat = 0.30
     private let jitterDeadband: CGFloat = 0.004
-    private let stableCenterDelta: CGFloat = 0.009
-    private let stableSizeDelta: CGFloat = 0.012
+    private let continuityCenterDelta: CGFloat = 0.20
+    private let continuitySizeDelta: CGFloat = 0.18
 
     public init() {}
 
@@ -49,7 +53,7 @@ public final class TemporalSubjectTracker {
                 reset()
                 return nil
             }
-            return CompositionSuggestion(subject: currentRect, isStable: false)
+            return CompositionSuggestion(subject: currentRect, isReliable: false)
         }
 
         guard let currentRect else {
@@ -57,7 +61,7 @@ public final class TemporalSubjectTracker {
             previousRawRect = candidate
             lastValidTime = time
             stableSampleCount = 0
-            return CompositionSuggestion(subject: candidate, isStable: false)
+            return CompositionSuggestion(subject: candidate, isReliable: false)
         }
 
         if let lastValidTime, time - lastValidTime > holdDuration {
@@ -79,7 +83,7 @@ public final class TemporalSubjectTracker {
             }
             previousRawRect = candidate
             stableSampleCount = 0
-            return CompositionSuggestion(subject: transitionedRect, isStable: false)
+            return CompositionSuggestion(subject: transitionedRect, isReliable: false)
         }
 
         if Self.isAbruptSubjectChange(from: currentRect, to: candidate) {
@@ -98,17 +102,19 @@ public final class TemporalSubjectTracker {
                 let transitionStart = Self.interpolate(currentRect, toward: candidate, amount: 0.20)
                 self.currentRect = transitionStart
                 previousRawRect = candidate
-                return CompositionSuggestion(subject: transitionStart, isStable: false)
+                return CompositionSuggestion(subject: transitionStart, isReliable: false)
             }
             previousRawRect = candidate
-            return CompositionSuggestion(subject: currentRect, isStable: false)
+            return CompositionSuggestion(subject: currentRect, isReliable: false)
         }
 
         pendingRect = nil
         pendingSampleCount = 0
+        // Reliability measures continuity of the tracked detection, not whether the
+        // camera or subject stayed still. Guide must remain available while panning.
         let rawDelta = previousRawRect.map { Self.centerDistance($0, candidate) } ?? .greatestFiniteMagnitude
         let sizeDelta = previousRawRect.map { Self.sizeDistance($0, candidate) } ?? .greatestFiniteMagnitude
-        if rawDelta <= stableCenterDelta && sizeDelta <= stableSizeDelta {
+        if rawDelta <= continuityCenterDelta && sizeDelta <= continuitySizeDelta {
             stableSampleCount += 1
         } else {
             stableSampleCount = 0
@@ -116,7 +122,7 @@ public final class TemporalSubjectTracker {
         previousRawRect = candidate
         self.currentRect = Self.smooth(currentRect, toward: candidate, amount: smoothing, deadband: jitterDeadband)
         guard let smoothedRect = self.currentRect else { return nil }
-        return CompositionSuggestion(subject: smoothedRect, isStable: stableSampleCount >= 4)
+        return CompositionSuggestion(subject: smoothedRect, isReliable: stableSampleCount >= 4)
     }
 
     private static func unitRect(_ rect: CGRect?) -> CGRect? {

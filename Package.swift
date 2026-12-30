@@ -9,7 +9,7 @@ let package = Package(
         .target(
             name: "LensAIGeometry",
             path: "LensAI/Composition",
-            sources: ["PreviewCoordinateMapper.swift", "TemporalSubjectTracker.swift"]
+            sources: ["PreviewCoordinateMapper.swift", "TemporalSubjectTracker.swift", "CompositionEngine.swift"]
         ),
         .testTarget(
             name: "LensAIGeometryTests",

@@ -45,25 +45,34 @@ final class SceneAnalyzer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         let people = VNDetectHumanRectanglesRequest()
         people.upperBodyOnly = false
         let saliency = VNGenerateAttentionBasedSaliencyImageRequest()
+        let horizon = VNDetectHorizonRequest()
         do {
-            try VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: orientation).perform([people, saliency])
-            let person = (people.results ?? []).max {
-                $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height
+            try VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: orientation).perform([people, saliency, horizon])
+            let pixelSize = CGSize(width: CVPixelBufferGetWidth(pixelBuffer), height: CVPixelBufferGetHeight(pixelBuffer))
+            func mapped(_ rect: CGRect) -> CGRect? {
+                PreviewCoordinateMapper.mapVisionRect(rect, pixelBufferSize: pixelSize, orientation: orientation,
+                                                      isMirrored: mirrored, viewportSize: viewport)
             }
-            let salient = saliency.results?.first?.salientObjects?.max {
-                $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height
+            var candidates = (people.results ?? []).compactMap { observation -> CompositionCandidate? in
+                guard let rect = mapped(observation.boundingBox) else { return nil }
+                return CompositionCandidate(rect: rect, kind: .person, confidence: CGFloat(observation.confidence))
             }
-            let visionRect = person?.boundingBox ?? salient?.boundingBox
-            let previewRect = visionRect.flatMap {
-                PreviewCoordinateMapper.mapVisionRect(
-                    $0,
-                    pixelBufferSize: CGSize(width: CVPixelBufferGetWidth(pixelBuffer), height: CVPixelBufferGetHeight(pixelBuffer)),
-                    orientation: orientation,
-                    isMirrored: mirrored,
-                    viewportSize: viewport
-                )
+            let salientObjects = saliency.results?.first?.salientObjects ?? []
+            candidates += salientObjects.prefix(5).compactMap { observation in
+                mapped(observation.boundingBox).map { CompositionCandidate(rect: $0, kind: .salientRegion) }
             }
-            publish(track(previewRect, at: now))
+            guard let plan = CompositionEngine.bestPlan(from: candidates) else {
+                publish(track(nil, at: now))
+                return
+            }
+            let tracked = track(plan.subject, at: now)
+            let angle = horizon.results?.first?.angle
+            let suggestion = tracked.map {
+                CompositionSuggestion(subject: $0.subject,
+                                      targetFrame: CompositionEngine.recommendedFrame(around: $0.subject, kind: plan.kind),
+                                      isReliable: $0.isReliable, horizonAngle: angle)
+            }
+            publish(suggestion)
         } catch {
             publish(track(nil, at: now))
         }

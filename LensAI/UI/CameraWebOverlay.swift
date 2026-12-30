@@ -42,7 +42,9 @@ struct CameraWebOverlay: UIViewRepresentable {
             camera.$suggestion.receive(on: DispatchQueue.main).sink { [weak self] suggestion in
                 guard let self else { return }
                 let rect = suggestion?.subject ?? .zero
-                self.call("lensAIFrame", FramePayload(rect, isStable: suggestion?.isStable ?? false))
+                self.call("lensAIFrame", FramePayload(rect, target: suggestion?.targetFrame ?? rect,
+                                                       isReliable: suggestion?.isReliable ?? false,
+                                                       horizonAngle: suggestion?.horizonAngle))
             }.store(in: &subscriptions)
             camera.$state.receive(on: DispatchQueue.main).sink { [weak self] state in
                 self?.call("lensAIStatus", Self.statusText(state))
@@ -93,7 +95,9 @@ struct CameraWebOverlay: UIViewRepresentable {
             call("lensAIStatus", Self.statusText(camera.state))
             let suggestion = camera.suggestion
             let rect = suggestion?.subject ?? .zero
-            call("lensAIFrame", FramePayload(rect, isStable: suggestion?.isStable ?? false))
+            call("lensAIFrame", FramePayload(rect, target: suggestion?.targetFrame ?? rect,
+                                              isReliable: suggestion?.isReliable ?? false,
+                                              horizonAngle: suggestion?.horizonAngle))
             call("lensAIZoom", ZoomPayload(factor: camera.zoomFactor, stops: camera.zoomStops))
             Task { await checkUpdate(apply: false) }
         }
@@ -148,15 +152,25 @@ struct CameraWebOverlay: UIViewRepresentable {
             let y: Double
             let width: Double
             let height: Double
-            let isStable: Bool
+            let isReliable: Bool
+            let targetX: Double
+            let targetY: Double
+            let targetWidth: Double
+            let targetHeight: Double
+            let horizonAngle: Double?
 
-            init(_ rect: CGRect, isStable: Bool) {
+            init(_ rect: CGRect, target: CGRect, isReliable: Bool, horizonAngle: CGFloat?) {
                 func finite(_ value: CGFloat) -> Double { value.isFinite ? Double(value) : 0 }
                 x = finite(rect.minX)
                 y = finite(rect.minY)
                 width = finite(rect.width)
                 height = finite(rect.height)
-                self.isStable = isStable
+                self.isReliable = isReliable
+                targetX = finite(target.minX)
+                targetY = finite(target.minY)
+                targetWidth = finite(target.width)
+                targetHeight = finite(target.height)
+                self.horizonAngle = horizonAngle.flatMap { $0.isFinite ? Double($0) : nil }
             }
         }
 

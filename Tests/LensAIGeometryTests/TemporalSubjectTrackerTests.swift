@@ -9,10 +9,10 @@ final class TemporalSubjectTrackerTests: XCTestCase {
         let result = try XCTUnwrap(tracker.update(candidate: CGRect(x: 0.303, y: 0.30, width: 0.20, height: 0.25), at: 0.16))
 
         XCTAssertEqual(result.subject.minX, 0.30, accuracy: 0.001)
-        XCTAssertFalse(result.isStable)
+        XCTAssertFalse(result.isReliable)
     }
 
-    func testRequiresSeveralStillSamplesBeforeCallingSubjectStable() throws {
+    func testReliabilityRequiresContinuousDetectionAndSurvivesCameraMotion() throws {
         let tracker = TemporalSubjectTracker()
         let box = CGRect(x: 0.32, y: 0.28, width: 0.22, height: 0.30)
         _ = tracker.update(candidate: box, at: 0)
@@ -21,9 +21,9 @@ final class TemporalSubjectTrackerTests: XCTestCase {
             result = tracker.update(candidate: box, at: Double(sample) * 0.16)
         }
 
-        XCTAssertTrue(try XCTUnwrap(result).isStable)
+        XCTAssertTrue(try XCTUnwrap(result).isReliable)
         let moved = try XCTUnwrap(tracker.update(candidate: box.offsetBy(dx: 0.03, dy: 0), at: 0.80))
-        XCTAssertFalse(moved.isStable)
+        XCTAssertTrue(moved.isReliable, "Tracking reliability should not require a stationary subject or camera")
     }
 
     func testKeepsLastPositionBrieflyAfterDetectionMiss() throws {
@@ -33,7 +33,7 @@ final class TemporalSubjectTrackerTests: XCTestCase {
         let held = try XCTUnwrap(tracker.update(candidate: nil, at: 1.30))
 
         assertRect(held.subject, equals: box)
-        XCTAssertFalse(held.isStable)
+        XCTAssertFalse(held.isReliable)
         XCTAssertNil(tracker.update(candidate: nil, at: 1.50))
     }
 
@@ -49,7 +49,7 @@ final class TemporalSubjectTrackerTests: XCTestCase {
         let transition = try XCTUnwrap(tracker.update(candidate: next, at: 0.48))
         XCTAssertGreaterThan(transition.subject.minX, first.minX)
         XCTAssertLessThan(transition.subject.minX, next.minX)
-        XCTAssertFalse(transition.isStable)
+        XCTAssertFalse(transition.isReliable)
 
         let continued = try XCTUnwrap(tracker.update(candidate: next, at: 0.64))
         XCTAssertGreaterThan(continued.subject.minX, transition.subject.minX)

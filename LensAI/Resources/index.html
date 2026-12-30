@@ -35,6 +35,8 @@
     #target { position: absolute; height: 1px; background: var(--yellow); opacity: .9; pointer-events: none; }
     #dot { position: absolute; width: 11px; height: 11px; border-radius: 50%; background: var(--yellow); border: 2px solid #17191d; transform: translate(-50%, -50%); pointer-events: none; }
     #scan { position: absolute; right: 25px; top: calc(max(16px, env(safe-area-inset-top)) + 62px); width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; pointer-events: auto; color: #fff; background: var(--glass); border: 1px solid #ffffff30; backdrop-filter: blur(16px); }
+    #guideToggle { position: absolute; left: 25px; top: calc(max(16px, env(safe-area-inset-top)) + 62px); height: 42px; padding: 0 15px; border-radius: 22px; pointer-events: auto; color: #fff; background: var(--glass); border: 1px solid #ffffff30; backdrop-filter: blur(16px); font-size: 12px; font-weight: 700; letter-spacing: .6px; }
+    #guideToggle.active { color: #171717; background: var(--yellow); border-color: var(--yellow); }
     #zoom-controls { position: absolute; left: 50%; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 82px); transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 7px; padding: 5px 8px; border-radius: 24px; background: rgba(10, 12, 15, .48); border: 1px solid #ffffff16; backdrop-filter: blur(16px); pointer-events: auto; }
     #zoom-controls[hidden] { display: none; }
     .zoom-stop { min-width: 42px; height: 32px; padding: 0 9px; border-radius: 18px; background: transparent; color: #ffffffd0; font-size: 12px; font-weight: 650; }
@@ -53,6 +55,7 @@
     <div id="thirds"><i class="v one"></i><i class="v two"></i><i class="h one"></i><i class="h two"></i></div>
     <div id="target"></div><div id="dot"></div>
     <div id="frame" role="slider" aria-label="Quadro de composição"><div id="handle" aria-label="Redimensionar quadro"></div></div>
+    <button id="guideToggle" aria-pressed="false">GUIDE</button>
     <button id="scan" aria-label="Procurar novo enquadramento" title="Novo enquadramento">⌖</button>
   </div>
   <div class="ui">
@@ -76,7 +79,8 @@
     const frame = document.getElementById("frame"), handle = document.getElementById("handle");
     const target = document.getElementById("target"), dot = document.getElementById("dot");
     const status = document.getElementById("status"), badge = document.getElementById("badge"), capture = document.getElementById("capture");
-    let live = null, locked = false, gesture = null, toastTimer, preferredThird = .33;
+    let live = null, locked = false, guideActive = false, gesture = null, toastTimer, preferredThird = .33;
+    let readySamples = 0, outSamples = 0, achieved = false;
     const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
     function showToast(message) { const el = document.getElementById("toast"); el.textContent = message; el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 3000); }
     function setStatus(message) { status.textContent = message; }
@@ -97,6 +101,7 @@
       dot.style.left = `${(x - box.width * .4) * 100}%`; dot.style.top = `${y * 100}%`;
     }
     function initialFrame(r) {
+      if (r.targetWidth > 0 && r.targetHeight > 0) return setFrame({ x:r.targetX, y:r.targetY, width:r.targetWidth, height:r.targetHeight });
       const w = innerWidth, h = innerHeight;
       const subjectW = Math.max(r.width, .14), subjectH = Math.max(r.height, .13);
       const height = clamp(subjectH * 1.65, .25, .52);
@@ -111,12 +116,24 @@
       const box = readFrame(), cx = live.x + live.width/2, cy = live.y + live.height/2;
       const aimX = box.x + box.width * .5, aimY = box.y + box.height * .5;
       const dx = aimX - cx, dy = aimY - cy;
-      if (!live.isStable) { setStatus("Acompanhe o assunto e estabilize o iPhone"); return; }
-      if (Math.abs(dx) > .065) setStatus(dx > 0 ? "Mova o celular para a esquerda" : "Mova o celular para a direita");
-      else if (Math.abs(dy) > .07) setStatus(dy > 0 ? "Incline o celular para cima" : "Incline o celular para baixo");
-      else if (live.width > box.width * .88 || live.height > box.height * .88) setStatus("Afaste um pouco o celular");
-      else if (live.width < box.width * .32 && live.height < box.height * .32) setStatus("Aproxime um pouco o celular");
-      else setStatus(locked ? "Boa composição · mantenha o quadro" : "Arraste a alça para ajustar · solte para travar");
+      if (!guideActive) { setStatus(locked ? "Quadro travado · toque GUIDE para orientar" : "Toque GUIDE para seguir o enquadramento"); return; }
+      if (Number.isFinite(live.horizonAngle) && Math.abs(live.horizonAngle) > .10) { readySamples = 0; achieved = false; setStatus("Gire levemente o iPhone para nivelar"); return; }
+      let instruction = null;
+      if (Math.abs(dx) > .065) instruction = dx > 0 ? "Mova o celular para a esquerda" : "Mova o celular para a direita";
+      else if (Math.abs(dy) > .07) instruction = dy > 0 ? "Incline o celular para cima" : "Incline o celular para baixo";
+      else if (live.width > box.width * .88 || live.height > box.height * .88) instruction = "Diminua um pouco o zoom";
+      else if (live.width < box.width * .32 && live.height < box.height * .32) instruction = "Aumente um pouco o zoom";
+      if (instruction) {
+        readySamples = 0;
+        if (achieved && Math.abs(dx) < .085 && Math.abs(dy) < .09 && live.width < box.width * .98 && live.width > box.width * .24) { setStatus("Enquadramento alcançado · mantenha"); return; }
+        if (achieved && ++outSamples < 2) { setStatus("Enquadramento alcançado · mantenha"); return; }
+        achieved = false; outSamples = 0; setStatus(instruction);
+      } else {
+        outSamples = 0;
+        readySamples = live.isReliable ? readySamples + 1 : 0;
+        if (readySamples >= 3) achieved = true;
+        setStatus(achieved ? "Enquadramento alcançado · mantenha" : "Ajuste fino · mantenha o assunto no quadro");
+      }
     }
     window.lensAIStatus = (text) => { status.textContent = text; capture.disabled = text !== "Análise local ativa" && text !== "Fotografia salva"; };
     window.lensAIUpdateState = (state) => { badge.hidden = !state.available; if (state.available || state.apply) showToast(state.message); };
@@ -137,8 +154,9 @@
     };
     window.lensAIFrame = (r) => {
       if (!r || r.width <= 0 || r.height <= 0) { live = null; if (!locked && !gesture) frame.style.display = "none"; coach(); return; }
-      live = { x:r.x, y:r.y, width:r.width, height:r.height, isStable:r.isStable === true };
-      if (!locked && !gesture) initialFrame(live);
+      live = { x:r.x, y:r.y, width:r.width, height:r.height, isReliable:r.isReliable === true,
+        targetX:r.targetX, targetY:r.targetY, targetWidth:r.targetWidth, targetHeight:r.targetHeight, horizonAngle:r.horizonAngle };
+      if (!locked && !guideActive && !gesture) initialFrame(live);
       coach();
     };
     function begin(event, resize) {
@@ -157,13 +175,15 @@
     });
     function endGesture(event) {
       if (!gesture || event.pointerId !== gesture.pointerId) return;
-      gesture = null; locked = true; frame.classList.remove("manual"); frame.classList.add("locked");
+      gesture = null; locked = true; guideActive = true; updateGuideButton(); frame.classList.remove("manual"); frame.classList.add("locked");
       coach(); if (status.textContent.startsWith("Boa composição")) setStatus("Quadro travado · mova o celular para encaixar");
     }
     frame.addEventListener("pointerup", endGesture); frame.addEventListener("pointercancel", endGesture);
-    document.getElementById("scan").onclick = () => { locked = false; frame.classList.remove("locked"); if (live) initialFrame(live); else frame.style.display = "none"; coach(); };
+    function updateGuideButton() { const button = document.getElementById("guideToggle"); button.classList.toggle("active", guideActive); button.setAttribute("aria-pressed", String(guideActive)); }
+    document.getElementById("guideToggle").onclick = () => { guideActive = !guideActive; locked = guideActive || locked; readySamples = 0; achieved = false; updateGuideButton(); if (guideActive && live && !locked) initialFrame(live); coach(); };
+    document.getElementById("scan").onclick = () => { locked = false; guideActive = false; readySamples = 0; achieved = false; updateGuideButton(); frame.classList.remove("locked"); if (live) initialFrame(live); else frame.style.display = "none"; coach(); };
     document.getElementById("capture").onclick = () => native("capture");
-    document.getElementById("switch").onclick = () => { locked = false; frame.classList.remove("locked"); native("switch"); };
+    document.getElementById("switch").onclick = () => { locked = false; guideActive = false; readySamples = 0; achieved = false; updateGuideButton(); frame.classList.remove("locked"); native("switch"); };
     document.getElementById("update").onclick = () => { showToast("Verificando atualização..."); native("update"); };
     document.getElementById("gallery").onclick = () => native("gallery");
     native("check");
