@@ -37,6 +37,7 @@ final class CompositionGuideTests: XCTestCase {
         XCTAssertEqual(guide.evaluate(subject: subject, target: target, horizonAngle: nil, isReliable: true), .hold)
         XCTAssertEqual(guide.evaluate(subject: subject, target: target, horizonAngle: nil, isReliable: false), .hold)
         XCTAssertEqual(guide.evaluate(subject: subject, target: target, horizonAngle: nil, isReliable: true), .hold)
+        XCTAssertEqual(guide.evaluate(subject: subject, target: target, horizonAngle: nil, isReliable: true), .hold)
         XCTAssertEqual(guide.evaluate(subject: subject, target: target, horizonAngle: nil, isReliable: true), .achieved)
     }
 
