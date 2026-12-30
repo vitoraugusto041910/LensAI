@@ -22,7 +22,7 @@ final class CompositionGuideTests: XCTestCase {
         XCTAssertEqual(guide.evaluate(subject: CGRect(x: 0.60, y: 0.2, width: 0.2, height: 0.3), target: target, horizonAngle: nil, isReliable: true), .right)
         XCTAssertEqual(guide.evaluate(subject: CGRect(x: 0.40, y: 0.45, width: 0.2, height: 0.3), target: target, horizonAngle: nil, isReliable: true), .down)
         XCTAssertEqual(guide.evaluate(subject: CGRect(x: 0.26, y: 0.21, width: 0.48, height: 0.58), target: target, horizonAngle: nil, isReliable: true), .zoomOut)
-        XCTAssertEqual(guide.evaluate(subject: CGRect(x: 0.40, y: 0.32, width: 0.10, height: 0.15), target: target, horizonAngle: nil, isReliable: true), .zoomIn)
+        XCTAssertEqual(guide.evaluate(subject: CGRect(x: 0.45, y: 0.425, width: 0.10, height: 0.15), target: target, horizonAngle: nil, isReliable: true), .zoomIn)
     }
 
     func testHorizonCorrectionTakesPriority() {
@@ -46,11 +46,12 @@ final class CompositionGuideTests: XCTestCase {
         XCTAssertFalse(guide.isAchieved)
     }
 
-    func testAspectRatioCropKeepsFullHeightWhenCroppingWideImage() throws {
+    func testSixteenNineCropCentersInsideFourThreeSource() throws {
         let crop = try XCTUnwrap(PhotoCropGeometry.centeredCropRect(sourceSize: CGSize(width: 4000, height: 3000), targetAspectRatio: 16.0 / 9.0))
-        XCTAssertEqual(crop.height, 3000, accuracy: 0.001)
+        XCTAssertEqual(crop.width, 4000, accuracy: 0.001)
+        XCTAssertEqual(crop.height, 2250, accuracy: 0.001)
         XCTAssertEqual(crop.width / crop.height, 16.0 / 9.0, accuracy: 0.0001)
-        XCTAssertEqual(crop.midX, 2000, accuracy: 0.001)
+        XCTAssertEqual(crop.midY, 1500, accuracy: 0.001)
     }
 
     func testPortraitAspectRatioCropUsesPortraitRatio() throws {
